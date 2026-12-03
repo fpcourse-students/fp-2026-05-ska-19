@@ -4,6 +4,7 @@
 module Level2 where
 
 import MetaUtils (todo)
+import Data.Maybe (Maybe(Nothing))
 
 -- 2.1. Унарные числа.
 --
@@ -16,11 +17,15 @@ data Nat = Zero | Suc Nat
   deriving (Eq, Show)
 
 makeNat :: Int -> Nat
-makeNat = todo "2.1 make"
+makeNat n
+  | n < 0 = error "neg"
+  | n == 0 = Zero
+  | otherwise = Suc $ makeNat $ n - 1
 
 foldNat :: (a -> a) -> a -> Nat -> a
-foldNat = todo "2.1 fold"
-
+foldNat s z nat = case nat of
+  Zero -> z
+  Suc m -> s (foldNat s z m)
 
 -- 2.2. Другое бинарное дерево.
 --
@@ -33,9 +38,12 @@ data BinTree a = Empty | BinNode (BinTree a) a (BinTree a)
   deriving (Eq, Show)
 
 mapBinTree :: (a -> b) -> BinTree a -> BinTree b
-mapBinTree = todo "2.2 map"
+mapBinTree f tree = case tree of
+  Empty -> Empty
+  BinNode t1 a t2 -> BinNode (mapBinTree f t1) (f a) (mapBinTree f t2)
 
-bangAll t = todo "2.2 bang"
+bangAll :: BinTree (BinTree Int) -> BinTree (BinTree String)
+bangAll = mapBinTree (mapBinTree (\n -> show n ++ "!"))
 
 
 -- 2.3. Лексикографическое сравнение.
@@ -47,7 +55,14 @@ bangAll t = todo "2.2 bang"
 -- не передавайте целые списки стандартному (<) или compare.
 
 lexLess :: Ord a => [a] -> [a] -> Bool
-lexLess = todo "2.3"
+lexLess xs ys = case (xs, ys) of
+  ([], []) -> False
+  (_, []) -> False
+  ([], _) -> True
+  (x : xs, y : ys)
+    | x < y -> True
+    | x > y -> False
+    | otherwise -> lexLess xs ys
 
 
 -- 2.4. Цифры.
@@ -58,7 +73,13 @@ lexLess = todo "2.3"
 -- без перевода числа в строку.
 
 digits :: Int -> [Int]
-digits = todo "2.4"
+digits n
+  | n < 0 = error "neg"
+  | otherwise = go n []
+    where
+      go n ans
+        | n < 10 = n : ans
+        | otherwise = go (n `div` 10) ((n `mod` 10) : ans)
 
 
 -- 2.5. Числа Фибоначчи и списки.
@@ -75,11 +96,18 @@ fibs :: [Integer]
 fibs = 0 : 1 : zipWith (+) fibs (drop 1 fibs)
 
 isFib :: Integer -> Bool
-isFib = todo "2.5 is"
+isFib n
+  | n < 0 = False
+  | otherwise = go fibs
+  where
+    go (x : xs)
+      | x == n = True
+      | x > n = False
+      | otherwise = go xs
 
 countFibs :: [Integer] -> Int
-countFibs = todo "2.5 count"
-
+countFibs xs = length (filter isFib xs)
+-- countFibs xs = sum (map (\x -> if isFib x then 1 else 0) xs)
 
 -- 2.6. Скользящее окно.
 --
@@ -90,7 +118,13 @@ countFibs = todo "2.5 count"
 -- Сигнатуру не меняйте.
 
 withWindow :: [a] -> Int -> [[a]]
-withWindow = todo "2.6"
+withWindow xs w
+  | w <= 0 = error "w is neg"
+  | otherwise = go xs
+    where
+      go xs
+        | length (take w xs) < w = []
+        | otherwise = (take w xs) : (go (drop 1 xs))
 
 
 -- 2.7. Сохраните проверенные опции в типе.
@@ -115,4 +149,11 @@ data RawOptions = RawOptions Bool (Maybe Format) (Maybe FilePath)
   deriving (Eq, Show)
 
 parseOptions :: RawOptions -> Maybe Options
-parseOptions = todo "2.7"
+parseOptions (RawOptions flag format file) = case flag of
+  True -> case (format, file) of
+    (Nothing, Nothing) -> Just Help
+    _ -> Nothing
+  False -> case (format, file) of
+    (Nothing, _) -> Nothing
+    (Just f, Nothing) -> Just (Run f Stdout)
+    (Just f, Just path) -> Just (Run f (File path))
